@@ -4,7 +4,7 @@
  * Implements Anthropic's Agent Skills Specification (v1.0) for OpenCode.
  * 
  * Features:
- * - Discovers SKILL.md files from .opencode/skills/, ~/.opencode/skills/, and ~/.config/opencode/skills/
+ * - Discovers SKILL.md files from ~/.config/opencode/skills/, .opencode/skills/, and $OPENCODE_CONFIG_DIR/skills/
  * - Validates skills against Anthropic's spec (YAML frontmatter + Markdown)
  * - Registers dynamic tools with pattern skills_{{skill_name}}
  * - Delivers skill content via silent message insertion (noReply pattern)
@@ -193,18 +193,27 @@ async function discoverSkills(basePaths: string[]): Promise<Skill[]> {
 
 export const SkillsPlugin: Plugin = async (ctx) => {
   
-  // Determine config path: $XDG_CONFIG_HOME/opencode/skills or ~/.config/opencode/skills
+  // 1. Global: $XDG_CONFIG_HOME/opencode/skills or ~/.config/opencode/skills
   const xdgConfigHome = process.env.XDG_CONFIG_HOME
-  const configSkillsPath = xdgConfigHome
+  const globalSkillsPath = xdgConfigHome
     ? join(xdgConfigHome, "opencode/skills")
     : join(os.homedir(), ".config/opencode/skills")
 
+  // 2. Project: .opencode/skills in the current working directory
+  const projectSkillsPath = join(ctx.directory, ".opencode/skills")
+
+  // 3. Custom: $OPENCODE_CONFIG_DIR/skills
+  const customConfigDir = process.env.OPENCODE_CONFIG_DIR
+  const customSkillsPath = customConfigDir ? join(customConfigDir, "skills") : null
+
   // Discovery order: lowest to highest priority (last wins on duplicate tool names)
-  const skills = await discoverSkills([
-    configSkillsPath,                        // Lowest priority: XDG config
-    join(os.homedir(), ".opencode/skills"),  // Medium priority: Global home
-    join(ctx.directory, ".opencode/skills"), // Highest priority: Project-local
-  ])
+  const paths = [
+    globalSkillsPath,
+    projectSkillsPath,
+    customSkillsPath
+  ].filter((p): p is string => p !== null)
+
+  const skills = await discoverSkills(paths)
   
   // Create a tool for each skill
   const tools: Record<string, any> = {}
