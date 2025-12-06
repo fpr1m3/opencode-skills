@@ -199,10 +199,14 @@ export const SkillsPlugin: Plugin = async (ctx) => {
     ? join(xdgConfigHome, "opencode/skills")
     : join(os.homedir(), ".config/opencode/skills")
 
+  const globalConfigDir = process.env.OPENCODE_CONFIG_DIR
+    ? process.env.OPENCODE_CONFIG_DIR
+    : join(os.homedir(), ".opencode")
+
   // Discovery order: lowest to highest priority (last wins on duplicate tool names)
   const skills = await discoverSkills([
     configSkillsPath,                        // Lowest priority: XDG config
-    join(os.homedir(), ".opencode/skills"),  // Medium priority: Global home
+    join(globalConfigDir, "skills"),         // Medium priority: Global home (or OPENCODE_CONFIG_DIR)
     join(ctx.directory, ".opencode/skills"), // Highest priority: Project-local
   ])
   
